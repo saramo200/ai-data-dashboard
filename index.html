@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>AI Data Dashboard</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#0f172a;color:#f1f5f9;min-height:100vh;}
+.app{padding:2rem 1.5rem;max-width:960px;margin:0 auto;}
+h1{font-size:24px;font-weight:600;color:#f1f5f9;margin-bottom:1.5rem;}
+.upload-area{border:2px dashed rgba(255,255,255,0.15);border-radius:16px;padding:3rem;text-align:center;cursor:pointer;transition:all 0.2s;margin-bottom:1.5rem;}
+.upload-area:hover,.upload-area.drag{border-color:#f59e0b;background:rgba(245,158,11,0.05);}
+.upload-icon{font-size:40px;margin-bottom:14px;}
+.upload-title{font-size:18px;font-weight:600;color:#f1f5f9;margin-bottom:6px;}
+.upload-sub{font-size:13px;color:#64748b;margin-bottom:16px;}
+.upload-btn{border:1px solid rgba(255,255,255,0.15);border-radius:10px;padding:10px 24px;font-size:14px;background:#1e293b;color:#f1f5f9;cursor:pointer;font-weight:600;}
+.upload-btn:hover{background:#334155;}
+.sample-btn{border:none;background:none;color:#f59e0b;font-size:13px;cursor:pointer;margin-top:10px;display:block;width:100%;}
+.sample-btn:hover{text-decoration:underline;}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:1.5rem;}
+.stat{background:#1e293b;border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:16px;text-align:center;}
+.stat-num{font-size:24px;font-weight:700;color:#f59e0b;}
+.stat-label{font-size:11px;color:#64748b;margin-top:4px;}
+.chart-controls{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;align-items:center;}
+.chart-controls label{font-size:12px;color:#64748b;}
+.chart-controls select{border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:7px 10px;font-size:13px;background:#1e293b;color:#f1f5f9;outline:none;cursor:pointer;}
+.chart-type-btns{display:flex;gap:4px;margin-left:auto;}
+.ct-btn{border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:6px 14px;font-size:12px;font-weight:600;background:#1e293b;color:#64748b;cursor:pointer;transition:all 0.15s;}
+.ct-btn.active{background:#f59e0b;color:#0f172a;border-color:#f59e0b;}
+.chart-wrap{position:relative;width:100%;height:300px;margin-bottom:1.5rem;background:#1e293b;border:1px solid rgba(255,255,255,0.08);border-radius:16px;padding:16px;}
+.table-wrap{overflow-x:auto;border:1px solid rgba(255,255,255,0.08);border-radius:16px;margin-bottom:1.5rem;}
+table{width:100%;border-collapse:collapse;font-size:13px;}
+thead{background:#1e293b;}
+th{padding:12px 14px;text-align:left;color:#64748b;font-weight:600;border-bottom:1px solid rgba(255,255,255,0.08);font-size:12px;text-transform:uppercase;letter-spacing:0.04em;}
+td{padding:10px 14px;color:#e2e8f0;border-bottom:1px solid rgba(255,255,255,0.05);}
+tr:last-child td{border-bottom:none;}
+tr:hover td{background:rgba(255,255,255,0.03);}
+.insights{background:#1e293b;border:1px solid rgba(255,255,255,0.08);border-radius:16px;padding:1.25rem;}
+.insights-title{font-size:13px;font-weight:700;color:#f59e0b;margin-bottom:14px;text-transform:uppercase;letter-spacing:0.05em;}
+.insight-item{display:flex;gap:10px;align-items:flex-start;margin-bottom:10px;font-size:13px;color:#cbd5e1;line-height:1.6;}
+.insight-item:last-child{margin-bottom:0;}
+.insight-dot{width:8px;height:8px;border-radius:50%;background:#f59e0b;margin-top:5px;flex-shrink:0;}
+.back-btn{border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:7px 14px;font-size:13px;background:#1e293b;color:#94a3b8;cursor:pointer;margin-bottom:1.5rem;}
+.back-btn:hover{background:#334155;color:#f1f5f9;}
+@media(max-width:600px){.stats{grid-template-columns:repeat(2,1fr);}.chart-type-btns{margin-left:0;}}
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>📊 AI Data Dashboard</h1>
+
+  <div class="upload-area" id="uploadArea" ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onDrop(event)" onclick="document.getElementById('fileInput').click()">
+    <div class="upload-icon">📂</div>
+    <div class="upload-title">Upload your CSV file</div>
+    <div class="upload-sub">Drag & drop or click to browse — your data stays private in the browser</div>
+    <button class="upload-btn" onclick="event.stopPropagation();document.getElementById('fileInput').click()">Choose File</button>
+    <button class="sample-btn" onclick="event.stopPropagation();loadSampleData()">Or try with sample data →</button>
+    <input type="file" id="fileInput" accept=".csv" style="display:none" onchange="handleFile(event)"/>
+  </div>
+
+  <div id="dashboard" style="display:none">
+    <button class="back-btn" onclick="resetDashboard()">← Upload new file</button>
+
+    <div class="stats" id="statsGrid"></div>
+
+    <div class="chart-controls">
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;flex:1">
+        <div style="display:flex;align-items:center;gap:6px">
+          <label>X Axis</label>
+          <select id="xCol" onchange="renderChart()"></select>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px">
+          <label>Y Axis</label>
+          <select id="yCol" onchange="renderChart()"></select>
+        </div>
+      </div>
+      <div class="chart-type-btns">
+        <button class="ct-btn active" onclick="setChartType('bar',this)">Bar</button>
+        <button class="ct-btn" onclick="setChartType('line',this)">Line</button>
+        <button class="ct-btn" onclick="setChartType('pie',this)">Pie</button>
+      </div>
+    </div>
+
+    <div class="chart-wrap"><canvas id="myChart"></canvas></div>
+
+    <div class="table-wrap"><table id="dataTable"></table></div>
+
+    <div class="insights">
+      <div class="insights-title">🤖 AI Insights</div>
+      <div id="insightsList"></div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+let data=[],headers=[],chartType='bar',chartInstance=null;
+const COLORS=['#f59e0b','#3b82f6','#10b981','#8b5cf6','#ef4444','#f97316','#06b6d4','#84cc16'];
+
+function onDragOver(e){e.preventDefault();document.getElementById('uploadArea').classList.add('drag');}
+function onDragLeave(){document.getElementById('uploadArea').classList.remove('drag');}
+function onDrop(e){e.preventDefault();document.getElementById('uploadArea').classList.remove('drag');const f=e.dataTransfer.files[0];if(f)processFile(f);}
+function handleFile(e){const f=e.target.files[0];if(f)processFile(f);}
+
+function processFile(file){
+  Papa.parse(file,{header:true,dynamicTyping:true,skipEmptyLines:true,complete:r=>{
+    if(!r.data.length){alert('File is empty or invalid');return;}
+    headers=Object.keys(r.data[0]);
+    data=r.data;
+    showDashboard();
+  }});
+}
+
+function loadSampleData(){
+  headers=['Month','Revenue','Expenses','Profit','Customers'];
+  data=[
+    {Month:'Jan',Revenue:42000,Expenses:28000,Profit:14000,Customers:120},
+    {Month:'Feb',Revenue:38000,Expenses:25000,Profit:13000,Customers:108},
+    {Month:'Mar',Revenue:55000,Expenses:31000,Profit:24000,Customers:156},
+    {Month:'Apr',Revenue:61000,Expenses:33000,Profit:28000,Customers:178},
+    {Month:'May',Revenue:58000,Expenses:30000,Profit:28000,Customers:165},
+    {Month:'Jun',Revenue:72000,Expenses:38000,Profit:34000,Customers:210},
+    {Month:'Jul',Revenue:68000,Expenses:35000,Profit:33000,Customers:198},
+    {Month:'Aug',Revenue:75000,Expenses:40000,Profit:35000,Customers:220},
+    {Month:'Sep',Revenue:80000,Expenses:42000,Profit:38000,Customers:245},
+    {Month:'Oct',Revenue:77000,Expenses:41000,Profit:36000,Customers:230},
+    {Month:'Nov',Revenue:90000,Expenses:48000,Profit:42000,Customers:278},
+    {Month:'Dec',Revenue:105000,Expenses:55000,Profit:50000,Customers:320},
+  ];
+  showDashboard();
+}
+
+function showDashboard(){
+  document.getElementById('dashboard').style.display='block';
+  document.getElementById('uploadArea').style.display='none';
+  populateSelects();
+  renderStats();
+  renderChart();
+  renderTable();
+  renderInsights();
+}
+
+function resetDashboard(){
+  if(chartInstance){chartInstance.destroy();chartInstance=null;}
+  document.getElementById('dashboard').style.display='none';
+  document.getElementById('uploadArea').style.display='block';
+  document.getElementById('fileInput').value='';
+}
+
+function populateSelects(){
+  const numCols=headers.filter(h=>data.some(r=>typeof r[h]==='number'));
+  document.getElementById('xCol').innerHTML=headers.map(h=>`<option value="${h}">${h}</option>`).join('');
+  document.getElementById('yCol').innerHTML=numCols.map(h=>`<option value="${h}">${h}</option>`).join('');
+  if(numCols.length)document.getElementById('yCol').value=numCols[0];
+}
+
+function renderStats(){
+  const numCols=headers.filter(h=>data.some(r=>typeof r[h]==='number'));
+  const fmt=v=>v>=1000000?(v/1000000).toFixed(1)+'M':v>=1000?(v/1000).toFixed(1)+'K':Math.round(v);
+  const stats=[
+    {label:'Total Rows',val:data.length},
+    {label:'Columns',val:headers.length},
+    ...numCols.slice(0,2).map(col=>{
+      const vals=data.map(r=>r[col]).filter(v=>typeof v==='number');
+      return{label:'Total '+col,val:fmt(vals.reduce((a,b)=>a+b,0))};
+    })
+  ];
+  document.getElementById('statsGrid').innerHTML=stats.slice(0,4).map(s=>`<div class="stat"><div class="stat-num">${s.val}</div><div class="stat-label">${s.label}</div></div>`).join('');
+}
+
+function setChartType(type,btn){
+  chartType=type;
+  document.querySelectorAll('.ct-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderChart();
+}
+
+function renderChart(){
+  const xCol=document.getElementById('xCol').value;
+  const yCol=document.getElementById('yCol').value;
+  if(!xCol||!yCol)return;
+  const labels=data.map(r=>String(r[xCol]));
+  const values=data.map(r=>Number(r[yCol])||0);
+  if(chartInstance)chartInstance.destroy();
+  const ctx=document.getElementById('myChart').getContext('2d');
+  chartInstance=new Chart(ctx,{
+    type:chartType,
+    data:{labels,datasets:[{
+      label:yCol,data:values,
+      backgroundColor:chartType==='pie'?COLORS:COLORS[0]+'99',
+      borderColor:chartType==='pie'?COLORS:COLORS[0],
+      borderWidth:2,tension:0.4,
+      pointBackgroundColor:COLORS[0],
+    }]},
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:chartType==='pie',labels:{color:'#94a3b8',boxWidth:12}},tooltip:{callbacks:{label:ctx=>' '+ctx.parsed.y?.toLocaleString()??ctx.parsed}}},
+      scales:chartType==='pie'?{}:{
+        x:{ticks:{color:'#64748b'},grid:{display:false}},
+        y:{ticks:{color:'#64748b',callback:v=>v>=1000?(v/1000)+'K':v},grid:{color:'rgba(255,255,255,0.05)'}}
+      }
+    }
+  });
+}
+
+function renderTable(){
+  const show=headers.slice(0,7);
+  document.getElementById('dataTable').innerHTML=
+    `<thead><tr>${show.map(h=>`<th>${h}</th>`).join('')}</tr></thead>`+
+    `<tbody>${data.slice(0,10).map(r=>`<tr>${show.map(h=>`<td>${r[h]??''}</td>`).join('')}</tr>`).join('')}</tbody>`;
+}
+
+function renderInsights(){
+  const numCols=headers.filter(h=>data.some(r=>typeof r[h]==='number'));
+  const fmt=v=>v>=1000000?(v/1000000).toFixed(1)+'M':v>=1000?(v/1000).toFixed(1)+'K':Math.round(v);
+  const insights=[];
+  if(numCols.length>0){
+    const col=numCols[0];
+    const vals=data.map(r=>r[col]).filter(v=>typeof v==='number');
+    const sum=vals.reduce((a,b)=>a+b,0);
+    const avg=sum/vals.length;
+    const max=Math.max(...vals),min=Math.min(...vals);
+    const maxRow=data[vals.indexOf(max)],minRow=data[vals.indexOf(min)];
+    insights.push(`Total ${col} across all records is ${fmt(sum)}`);
+    insights.push(`Average ${col} per record is ${fmt(avg)}`);
+    insights.push(`Peak ${col} is ${fmt(max)} — recorded at ${headers[0]}: ${maxRow[headers[0]]}`);
+    insights.push(`Lowest ${col} is ${fmt(min)} — recorded at ${headers[0]}: ${minRow[headers[0]]}`);
+    if(vals.length>1){
+      const growth=((vals[vals.length-1]-vals[0])/vals[0]*100).toFixed(1);
+      insights.push(`Overall ${col} ${growth>0?'grew':'declined'} by ${Math.abs(growth)}% from start to end`);
+    }
+  }
+  insights.push(`Dataset has ${data.length} rows and ${headers.length} columns total`);
+  document.getElementById('insightsList').innerHTML=insights.map(i=>`<div class="insight-item"><div class="insight-dot"></div><span>${i}</span></div>`).join('');
+}
+</script>
+</body>
+</html>
